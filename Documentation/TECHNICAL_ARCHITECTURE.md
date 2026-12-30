@@ -2,10 +2,10 @@
 
 ## Engine and module
 
-- Engine target: Unreal Engine 5.9.
+- Engine target: Unreal Engine 5.9, subject to remote build environment validation.
 - Game module: `ZanziFlip`.
 - Language: C++ for core gameplay; Blueprints for tuning, UI and content authoring once the editor workflow is available.
-- Target: PC first, Windows packaging initially.
+- Target: PC first, Windows packaging initially; Linux development/build support to be validated separately.
 
 ## Runtime classes
 
@@ -27,6 +27,30 @@
 5. The character calculates the prototype score and calls `PlayerState.RecordDive`.
 6. PlayerState updates latest score, best score, coins and reputation.
 7. The character returns to the saved launch transform after a short delay.
+
+## Rendering and testing architecture
+
+### Local low-scalability testing
+
+- Gameplay systems must not depend on graphics quality.
+- Provide Low/Medium/High/Epic/Cinematic presets using Unreal scalability groups and a project-level graphics settings UI.
+- Expose resolution, screen percentage, frame-rate cap, shadows, effects, post-processing, foliage and view distance where appropriate.
+- Low settings are intended for functional testing on supported hardware, not a guarantee that every machine can run the Unreal Editor.
+- Test a packaged build separately from editor performance.
+
+### Remote high-fidelity testing: Pixel Streaming
+
+- The Unreal application runs on a remote GPU workstation or cloud GPU instance.
+- Unreal renders and encodes the live application; the browser receives the stream through WebRTC and sends keyboard, mouse, gamepad or supported touch input back to the game.
+- The user's laptop acts as a video decoder and input device; it does not render the 3D scene.
+- Use Pixel Streaming for internal demonstrations, remote QA and invited playtests.
+- Measure network latency, bitrate, resolution, packet loss and GPU utilization. Poor internet can still make the experience unplayable.
+- Cloud GPU time, storage, bandwidth and streaming infrastructure incur costs; stop instances when not testing.
+- Browser access does not make the game a native web game and does not remove the need for a real Unreal build.
+
+### Native browser build: separate experimental track
+
+Unreal Engine 5.9 introduces experimental WebAssembly/WebGPU web-platform support with desktop and mobile rendering tiers. This is a separate, constrained target and should not be treated as equivalent to full desktop rendering or the main GTA-style visual target. Evaluate it only after the desktop prototype is stable.
 
 ## Future systems
 
