@@ -9,6 +9,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 #include "TimerManager.h"
+#include "Engine/World.h"
 
 AZanziFlipCharacter::AZanziFlipCharacter()
 {
@@ -72,7 +73,7 @@ void AZanziFlipCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     PlayerInputComponent->BindAxis(TEXT("MoveRight"), this, &AZanziFlipCharacter::MoveRight);
     PlayerInputComponent->BindAxis(TEXT("Turn"), this, &AZanziFlipCharacter::Turn);
     PlayerInputComponent->BindAxis(TEXT("LookUp"), this, &AZanziFlipCharacter::LookUp);
-    PlayerInputComponent->BindAction(TEXT("Jump"), IE_Pressed, this, &ACharacter::Jump);
+    PlayerInputComponent->BindAction(TEXT("Jump"), IE_Pressed, this, &AZanziFlipCharacter::TryJump);
     PlayerInputComponent->BindAction(TEXT("Jump"), IE_Released, this, &ACharacter::StopJumping);
     PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &AZanziFlipCharacter::TryStartDive);
     PlayerInputComponent->BindAction(TEXT("DiveTrick"), IE_Pressed, this, &AZanziFlipCharacter::PerformDiveTrick);
@@ -82,7 +83,7 @@ void AZanziFlipCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 
 void AZanziFlipCharacter::MoveForward(float Value)
 {
-    if (Controller && !bDiveActive && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
+    if (Controller && DiveAttempt.IsReady() && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
     {
         const FRotator YawRotation(0.0f, Controller->GetControlRotation().Yaw, 0.0f);
         AddMovementInput(FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X), Value);
@@ -91,7 +92,7 @@ void AZanziFlipCharacter::MoveForward(float Value)
 
 void AZanziFlipCharacter::MoveRight(float Value)
 {
-    if (Controller && !bDiveActive && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
+    if (Controller && DiveAttempt.IsReady() && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
     {
         const FRotator YawRotation(0.0f, Controller->GetControlRotation().Yaw, 0.0f);
         AddMovementInput(FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y), Value);
@@ -110,7 +111,7 @@ void AZanziFlipCharacter::LookUp(float Value)
 
 void AZanziFlipCharacter::StartSprint()
 {
-    if (!bDiveActive) GetCharacterMovement()->MaxWalkSpeed = 620.0f;
+    if (DiveAttempt.IsReady()) GetCharacterMovement()->MaxWalkSpeed = 620.0f;
 }
 
 void AZanziFlipCharacter::StopSprint()
@@ -128,12 +129,39 @@ void AZanziFlipCharacter::ClearNearbyDivePlatform(AZanziFlipDivePlatform* Platfo
     if (NearbyDivePlatform == Platform) NearbyDivePlatform = nullptr;
 }
 
+bool AZanziFlipCharacter::CanStartDive() const
+{
+    return DiveAttempt.IsReady() && IsValid(NearbyDivePlatform.Get())
+        && GetCharacterMovement()->IsMovingOnGround();
+}
+
+void AZanziFlipCharacter::TryJump()
+{
+    if (DiveAttempt.IsReady()) Jump();
+}
+
+void AZanziFlipCharacter::RefreshDiveState()
+{
+    bDiveActive = DiveAttempt.IsDiving();
+    bDiveRecovering = DiveAttempt.IsRecovering();
+    DiveTrickCount = DiveAttempt.GetTrickCount();
+}
+
 void AZanziFlipCharacter::TryStartDive()
 {
-    if (!NearbyDivePlatform || bDiveActive) return;
+    if (DiveAttempt.IsRecovering())
+    {
+        // E retries a failed return; it never starts or rewards another dive here.
+        if (bDiveReturnFailed) ResetAfterDive();
+        return;
+    }
 
-    bDiveActive = true;
-    DiveTrickCount = 0;
+    if (!DiveAttempt.TryStart(IsValid(NearbyDivePlatform.Get()),
+        GetCharacterMovement()->IsMovingOnGround())) return;
+
+    RefreshDiveState();
+    StopJumping();
+    ConsumeMovementInputVector();
     DiveReturnTransform = GetActorTransform();
     SetActorRotation(NearbyDivePlatform->GetDiveDirection().Rotation());
     GetCharacterMovement()->MaxWalkSpeed = 420.0f;
@@ -144,49 +172,76 @@ void AZanziFlipCharacter::TryStartDive()
 
 void AZanziFlipCharacter::PerformDiveTrick()
 {
-    if (bDiveActive && DiveTrickCount < 5)
-    {
-        ++DiveTrickCount;
-    }
+    if (DiveAttempt.TryAddTrick(GetCharacterMovement()->IsFalling())) RefreshDiveState();
 }
 
 void AZanziFlipCharacter::NotifyWaterEntry()
 {
-    if (bDiveActive) CompleteDive(true);
+    CompleteDive(true);
 }
 
 void AZanziFlipCharacter::Landed(const FHitResult& Hit)
 {
     Super::Landed(Hit);
-    if (bDiveActive) CompleteDive(false);
+    CompleteDive(false);
 }
 
 void AZanziFlipCharacter::HandleDiveTimeout()
 {
-    if (bDiveActive) CompleteDive(false);
+    CompleteDive(false);
 }
 
 void AZanziFlipCharacter::CompleteDive(bool bCleanEntry)
 {
-    if (!bDiveActive) return;
-    bDiveActive = false;
+    int Score = 0;
+    if (!DiveAttempt.TryFinish(bCleanEntry, Score)) return;
+    RefreshDiveState();
     GetWorldTimerManager().ClearTimer(DiveTimeoutHandle);
 
-    const int32 EntryBonus = bCleanEntry ? 300 : 0;
-    const int32 Score = 250 + (DiveTrickCount * 150) + EntryBonus;
+    // Preserve the documented prototype attempt/trick/clean-entry scoring.
     if (AZanziFlipPlayerState* ZanziState = GetPlayerState<AZanziFlipPlayerState>())
     {
         ZanziState->RecordDive(Score);
     }
 
+    StopJumping();
+    ConsumeMovementInputVector();
     GetCharacterMovement()->StopMovementImmediately();
+    GetCharacterMovement()->ClearAccumulatedForces();
     GetCharacterMovement()->DisableMovement();
     GetWorldTimerManager().SetTimer(DiveResetHandle, this, &AZanziFlipCharacter::ResetAfterDive, 1.8f, false);
 }
 
 void AZanziFlipCharacter::ResetAfterDive()
 {
-    SetActorTransform(DiveReturnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+    if (!DiveAttempt.IsRecovering()) return;
+
+    bDiveReturnFailed = false;
+    StopJumping();
+    ConsumeMovementInputVector();
+    GetCharacterMovement()->StopMovementImmediately();
+    GetCharacterMovement()->ClearAccumulatedForces();
+    const bool bReturned = SetActorTransform(DiveReturnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+    if (!bReturned)
+    {
+        // Stay locked and allow an explicit E retry instead of silently starting another dive.
+        bDiveReturnFailed = true;
+        UE_LOG(LogTemp, Error, TEXT("ZanziFlip dive recovery could not restore the saved transform."));
+        return;
+    }
+
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     GetCharacterMovement()->MaxWalkSpeed = 420.0f;
+    DiveAttempt.FinishRecovery(true);
+    RefreshDiveState();
+}
+
+void AZanziFlipCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(DiveTimeoutHandle);
+        World->GetTimerManager().ClearTimer(DiveResetHandle);
+    }
+    Super::EndPlay(EndPlayReason);
 }

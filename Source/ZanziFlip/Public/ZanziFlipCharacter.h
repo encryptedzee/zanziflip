@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "TimerManager.h"
+#include "ZanziFlipDiveAttempt.h"
 #include "ZanziFlipCharacter.generated.h"
 
 class UCameraComponent;
@@ -21,8 +22,18 @@ public:
     void ClearNearbyDivePlatform(AZanziFlipDivePlatform* Platform);
     void NotifyWaterEntry();
 
+    UFUNCTION(BlueprintPure, Category="Diving")
+    bool CanStartDive() const;
+
+    // Read-only presentation snapshots; DiveAttempt owns the gameplay state.
     UPROPERTY(BlueprintReadOnly, Category="Diving")
     bool bDiveActive = false;
+
+    UPROPERTY(BlueprintReadOnly, Category="Diving")
+    bool bDiveRecovering = false;
+
+    UPROPERTY(BlueprintReadOnly, Category="Diving")
+    bool bDiveReturnFailed = false;
 
     UPROPERTY(BlueprintReadOnly, Category="Diving")
     int32 DiveTrickCount = 0;
@@ -30,6 +41,7 @@ public:
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual void Landed(const FHitResult& Hit) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     UPROPERTY(VisibleAnywhere, Category="Camera")
     TObjectPtr<USpringArmComponent> CameraBoom;
@@ -46,6 +58,7 @@ protected:
     UPROPERTY()
     TObjectPtr<AZanziFlipDivePlatform> NearbyDivePlatform;
 
+    FZanziFlipDiveAttempt DiveAttempt;
     FTransform DiveReturnTransform;
     FTimerHandle DiveTimeoutHandle;
     FTimerHandle DiveResetHandle;
@@ -56,9 +69,11 @@ protected:
     void LookUp(float Value);
     void StartSprint();
     void StopSprint();
+    void TryJump();
     void TryStartDive();
     void PerformDiveTrick();
     void CompleteDive(bool bCleanEntry);
     void ResetAfterDive();
     void HandleDiveTimeout();
+    void RefreshDiveState();
 };

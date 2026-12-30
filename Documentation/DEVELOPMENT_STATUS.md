@@ -67,3 +67,13 @@ The C++ scaffold has been committed but has not been compiled, launched or perfo
 - Add project-level graphics settings and scalable presets.
 - Create the first authored Forodhani-inspired level.
 - Configure Pixel Streaming for private browser-based QA after a working packaged/editor build exists.
+
+## Source update - 2026-12-31
+
+- Added a tested Ready / Diving / Recovering lifecycle to prevent overlapping attempts and recovery input conflicts.
+- Preserved the original scoring and PlayerState reward rules; added airborne-only trick gating and explicit timer cleanup.
+- Added contextual debug HUD prompts and a retry path if restoring the saved return transform fails.
+- Added 15 engine-independent C++ test cases, including all twelve scoring combinations and 1,000 replay cycles. All passed with GCC, Clang and a GCC undefined-behavior sanitizer run.
+- These tests do not compile or validate Unreal movement, collision, UHT, HUD rendering or packaging. The full Unreal build and remote GPU playtest remain pending. No cloud resources were provisioned and main was not changed.
+
+See `Documentation/REPLAY_HARDENING.md` for scope, test commands, limitations and the required Unreal verification checklist.

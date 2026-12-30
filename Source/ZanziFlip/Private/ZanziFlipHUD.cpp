@@ -1,4 +1,5 @@
 #include "ZanziFlipHUD.h"
+#include "ZanziFlipCharacter.h"
 #include "ZanziFlipPlayerState.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -24,6 +25,31 @@ void AZanziFlipHUD::DrawHUD()
             const FString Stats = FString::Printf(TEXT("Coins: %d    Reputation: %d    Last Dive: %d    Best Dive: %d"),
                 State->Coins, State->Reputation, State->LastDiveScore, State->BestDiveScore);
             Canvas->DrawText(Font, Stats, 42.0f, 108.0f);
+        }
+
+        if (const AZanziFlipCharacter* Character = Cast<AZanziFlipCharacter>(Pawn))
+        {
+            FString Prompt;
+            if (Character->bDiveReturnFailed)
+            {
+                Prompt = TEXT("Return failed. Press E to retry the return.");
+            }
+            else if (Character->bDiveRecovering)
+            {
+                Prompt = TEXT("Returning to the platform...");
+            }
+            else if (Character->bDiveActive)
+            {
+                Prompt = FString::Printf(TEXT("Dive in progress | Q: Trick (%d / %d)"),
+                    Character->DiveTrickCount, FZanziFlipDiveAttempt::MaxTricks);
+            }
+            else
+            {
+                Prompt = Character->CanStartDive()
+                    ? TEXT("Ready to dive. Press E to start.")
+                    : TEXT("Explore the waterfront and approach the diving platform.");
+            }
+            Canvas->DrawText(Font, Prompt, 42.0f, 146.0f);
         }
     }
 }
