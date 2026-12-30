@@ -1,0 +1,51 @@
+name: ZanziFlip Android Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_type:
+        description: "Android output format"
+        required: true
+        type: choice
+        options: [Development APK, Shipping APK, Shipping AAB]
+        default: Development APK
+
+permissions:
+  contents: read
+
+jobs:
+  package-android:
+    runs-on: [self-hosted, Linux, X64, UE5.9, Android]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Verify Unreal and Android toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${UE_ROOT:-}"
+          test -f "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh"
+          test -n "${ANDROID_HOME:-}"
+          test -n "${JAVA_HOME:-}"
+      - name: Package Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          TYPE="${{ inputs.package_type }}"
+          CONFIG=Development
+          FORMAT=apk
+          if [ "$TYPE" = "Shipping APK" ]; then CONFIG=Shipping; fi
+          if [ "$TYPE" = "Shipping AAB" ]; then CONFIG=Shipping; FORMAT=aab; fi
+          "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+            -project="$GITHUB_WORKSPACE/ZanziFlip.uproject" \
+            -noP4 -utf8output -build -cook -stage -pak -archive \
+            -platform=Android -clientconfig="$CONFIG" -package \
+            -archivedirectory="$GITHUB_WORKSPACE/package-output" \
+            -packageformat="$FORMAT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZanziFlip-Android
+          path: package-output/
+          if-no-files-found: error
+          retention-days: 14
