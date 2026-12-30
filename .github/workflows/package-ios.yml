@@ -1,0 +1,38 @@
+name: ZanziFlip iOS Package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-ios:
+    runs-on: [self-hosted, macOS, ARM64, UE5.9, iOS]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Verify Unreal, Xcode and signing prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${UE_ROOT:-}"
+          test -f "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Package iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+            -project="$GITHUB_WORKSPACE/ZanziFlip.uproject" \
+            -noP4 -utf8output -build -cook -stage -pak -archive \
+            -platform=IOS -clientconfig=Development -package \
+            -archivedirectory="$GITHUB_WORKSPACE/package-output"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZanziFlip-iOS
+          path: package-output/
+          if-no-files-found: error
+          retention-days: 14
