@@ -29,6 +29,8 @@
 - Final dive trick animations, camera choreography and water simulation.
 - Authored level/map asset, final HUD, dialogue and mission scripting.
 - Ferry chapter, cultural side missions, underwater discovery, save system and multiplayer.
+- Runtime graphics settings menu and tested quality presets.
+- Pixel Streaming deployment and browser playtest page.
 - Packaged Windows executable.
 
 ## Development machine assessment (reported 2026-12-30)
@@ -41,18 +43,27 @@ The current development computer reports:
 - GPU: Intel HD Graphics 620 integrated graphics; no discrete NVIDIA GPU detected.
 - Root storage: 156 GiB available.
 
-This machine is useful for source editing, documentation, Git operations and lightweight tooling. It is not a suitable local workstation for compiling and running the intended Unreal Engine 5.9 editor workflow or evaluating the target photoreal rendering.
+This machine is suitable for source editing, documentation, Git operations and lightweight tooling. It is not a suitable local workstation for compiling and running the intended Unreal Engine 5.9 editor workflow or evaluating target photoreal rendering.
 
-Epic's UE 5.9 Linux development guidance recommends Ubuntu 22.04 or Rocky Linux 8 for the 5.7-5.9 toolchain, clang 20.1.8, 32 GB RAM, a GeForce 2080-class GPU and 8 GB or more graphics memory. Fedora is not listed among the tested/recommended development distributions in that version matrix. UE5 Lumen requirements list NVIDIA RTX 2000-series or newer, AMD RX 6000-series or newer, or Intel Arc A-series or newer; Intel HD Graphics 620 does not meet that stated feature requirement.
+Epic's UE 5.9 Linux development guidance recommends a substantially more capable workstation. The Intel HD Graphics 620 does not meet the stated GPU feature requirements for Lumen. Do not assume a low graphics preset will make the Unreal Editor or packaged UE5 build run acceptably on this hardware.
+
+## Agreed testing strategy
+
+1. Keep source-code and documentation work in GitHub on the Fedora laptop.
+2. Use a remote/cloud GPU workstation to compile, run and profile Unreal Engine when available.
+3. Use Unreal scalability presets for local functional testing on supported PCs: Low, Medium, High, Epic and Cinematic. Graphics settings must not change game rules, scoring or progression.
+4. Use Pixel Streaming to let the owner and invited testers play the remotely rendered Unreal application through a browser. The remote GPU performs rendering; the local laptop receives video/audio and sends controls.
+5. Track cloud GPU rental, storage, bandwidth, network latency and stream quality. This is not free hosting; stop remote instances when not in use.
+6. Treat Unreal 5.9 native WebAssembly/WebGPU support as a separate experimental browser-build investigation, not as the primary path for full desktop-quality graphics.
 
 ## Verification status
 
-The C++ scaffold has been committed but has not been compiled, launched or performance-tested in Unreal Engine. Do not describe it as a verified playable build. Verification requires access to a compatible Unreal Engine 5.9 workstation or remote build machine.
+The C++ scaffold has been committed but has not been compiled, launched or performance-tested in Unreal Engine. Pixel Streaming has not been configured or deployed. Do not describe the repository as a verified playable build. Verification requires access to a compatible Unreal Engine workstation or remote build machine.
 
-## Next production decision
+## Next production steps
 
-Continue source, documentation and gameplay-system work on `prototype/vertical-slice`. Before editor compilation, choose one of:
-1. A more capable local development PC with a supported Linux setup and dedicated GPU; or
-2. A remote/cloud workstation with Unreal Engine 5.9, adequate RAM and a supported GPU.
-
-Do not spend time installing the full editor on the current laptop before confirming a viable hardware path.
+- Review and compile the current C++ scaffold on a compatible remote UE5.9 workstation.
+- Fix compiler/runtime issues before adding art assets.
+- Add project-level graphics settings and scalable presets.
+- Create the first authored Forodhani-inspired level.
+- Configure Pixel Streaming for private browser-based QA after a working packaged/editor build exists.
