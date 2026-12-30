@@ -1,0 +1,13 @@
+{
+  "project": "ZanziFlip",
+  "engine_target": "Unreal Engine 5.9",
+  "stage": "C++ starter scaffold / runtime greybox",
+  "compiled": false,
+  "playable_build_included": false,
+  "first_milestone": "Forodhani-inspired third-person dive loop",
+  "notes": [
+    "The source scaffold has not yet been compiled in Unreal Engine.",
+    "The runtime environment uses engine primitive meshes, not final Zanzibar art.",
+    "A compatible Windows development PC is required to compile, run and package the game."
+  ]
+}
