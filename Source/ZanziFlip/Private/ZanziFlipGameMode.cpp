@@ -2,6 +2,7 @@
 #include "ZanziFlipCharacter.h"
 #include "ZanziFlipPlayerState.h"
 #include "ZanziFlipHUD.h"
+#include "ZanziFlipPlayerController.h"
 #include "ZanziFlipPrototypeEnvironment.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -9,6 +10,7 @@
 AZanziFlipGameMode::AZanziFlipGameMode()
 {
     DefaultPawnClass = AZanziFlipCharacter::StaticClass();
+    PlayerControllerClass = AZanziFlipPlayerController::StaticClass();
     PlayerStateClass = AZanziFlipPlayerState::StaticClass();
     HUDClass = AZanziFlipHUD::StaticClass();
 }
