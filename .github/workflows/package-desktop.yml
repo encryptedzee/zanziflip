@@ -1,0 +1,66 @@
+name: ZanziFlip Desktop Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag; leave blank for downloadable workflow artifacts only"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Win64
+            runner: [self-hosted, Windows, X64, UE5.9]
+            archive: ZanziFlip-Windows
+            executable: ZanziFlip.exe
+          - platform: Linux
+            runner: [self-hosted, Linux, X64, UE5.9]
+            archive: ZanziFlip-Linux
+            executable: ZanziFlip
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Verify Unreal Engine 5.9
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${UE_ROOT:-}"
+          test -f "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh"
+      - name: Package game
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+            -project="$GITHUB_WORKSPACE/ZanziFlip.uproject" \
+            -noP4 -utf8output -build -cook -stage -pak -archive \
+            -platform=${{ matrix.platform }} -clientconfig=Shipping \
+            -archivedirectory="$GITHUB_WORKSPACE/package-output"
+      - name: Verify packaged executable
+        shell: bash
+        run: |
+          find package-output -type f -name "${{ matrix.executable }}" -print -quit | grep -q .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: package-output/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish GitHub Release
+        if: inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: ZanziFlip ${{ inputs.release_tag }}
+          generate_release_notes: true
+          files: package-output/**/*
