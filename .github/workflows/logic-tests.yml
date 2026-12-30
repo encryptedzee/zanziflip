@@ -1,0 +1,30 @@
+name: ZanziFlip Logic Tests
+
+on:
+  push:
+    branches: [main, prototype/vertical-slice]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gameplay-rules:
+    name: Gameplay rules (${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang
+      - name: Run gameplay regression suite
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: sh Tests/run_dive_tests.sh
