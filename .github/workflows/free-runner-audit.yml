@@ -1,0 +1,51 @@
+name: ZanziFlip Free Runner Capability Audit
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/free-runner-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Inspect free hosted runner (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+          - os: windows-latest
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect Unreal and platform toolchains
+        shell: bash
+        run: |
+          set +e
+          echo 'ZanziFlip free hosted runner audit'
+          echo "OS: $RUNNER_OS"
+          echo "Architecture: $(uname -m 2>/dev/null || echo Windows)"
+          echo 'Disk:'
+          df -h . 2>/dev/null || true
+          echo 'Memory:'
+          free -h 2>/dev/null || true
+          echo 'Unreal candidates:'
+          for p in /opt/UnrealEngine /UnrealEngine /home/runner/UnrealEngine /opt/hostedtoolcache/UnrealEngine; do
+            if [ -d "$p/Engine/Build/BatchFiles" ]; then echo "FOUND: $p"; fi
+          done
+          if [ -n "${UE_ROOT:-}" ] && [ -d "$UE_ROOT/Engine/Build/BatchFiles" ]; then
+            echo "UE_ROOT configured: $UE_ROOT"
+          else
+            echo 'UE_ROOT is not configured on this hosted runner.'
+          fi
+          echo 'Android environment:'
+          echo "ANDROID_HOME: ${ANDROID_HOME:-not-configured}"
+          echo "JAVA_HOME: ${JAVA_HOME:-not-configured}"
+          echo 'Xcode:'
+          command -v xcodebuild 2>/dev/null || echo 'Not available on this runner.'
+          echo 'No Unreal download, SDK installation, paid machine, or cloud rental is performed by this audit.'
